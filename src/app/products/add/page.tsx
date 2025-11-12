@@ -1,0 +1,388 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  Typography,
+  Paper,
+  TextField,
+  Button,
+  Box,
+  MenuItem,
+  FormControl,
+  InputLabel,
+  Select,
+  OutlinedInput,
+  Chip,
+  FormControlLabel,
+  Checkbox,
+  Grid,
+  IconButton,
+} from '@mui/material';
+import { ArrowBack, CloudUpload, Delete } from '@mui/icons-material';
+import Layout from '@/components/Layout';
+import ProtectedRoute from '@/components/ProtectedRoute';
+import { useRouter } from 'next/navigation';
+import { useForm, Controller } from 'react-hook-form';
+import api from '@/utils/api';
+import toast from 'react-hot-toast';
+import { COLORS, CARATS } from '@/utils/constants';
+import { uploadMultipleImages } from '@/utils/cloudinary';
+
+interface ProductForm {
+  title: string;
+  category: string;
+  subcategory: string;
+  colors: string[];
+  carat: string;
+  stones: string[];
+  price: number;
+  description: string;
+  isFeatured: boolean;
+}
+
+export default function AddProductPage() {
+  const router = useRouter();
+  const [categories, setCategories] = useState<any[]>([]);
+  const [subcategories, setSubcategories] = useState<any[]>([]);
+  const [stones, setStones] = useState<any[]>([]);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+
+  const { control, register, handleSubmit, watch, formState: { errors } } = useForm<ProductForm>({
+    defaultValues: {
+      colors: [],
+      stones: [],
+      isFeatured: false,
+    }
+  });
+
+  const selectedCategory = watch('category');
+
+  useEffect(() => {
+    fetchCategories();
+    fetchStones();
+  }, []);
+
+  useEffect(() => {
+    if (selectedCategory) {
+      fetchSubcategories(selectedCategory);
+    }
+  }, [selectedCategory]);
+
+  const fetchCategories = async () => {
+    try {
+      const response = await api.get('/categories');
+      setCategories(response.data);
+    } catch (error) {
+      toast.error('Failed to fetch categories');
+    }
+  };
+
+  const fetchSubcategories = async (categoryId: string) => {
+    try {
+      const response = await api.get(`/subcategories?categoryId=${categoryId}`);
+      setSubcategories(response.data);
+    } catch (error) {
+      toast.error('Failed to fetch subcategories');
+    }
+  };
+
+  const fetchStones = async () => {
+    try {
+      const response = await api.get('/stones');
+      setStones(response.data);
+    } catch (error) {
+      toast.error('Failed to fetch stones');
+    }
+  };
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const filesArray = Array.from(e.target.files);
+      setPhotos([...photos, ...filesArray]);
+      
+      // Create preview URLs
+      const urls = filesArray.map(file => URL.createObjectURL(file));
+      setPreviewUrls([...previewUrls, ...urls]);
+    }
+  };
+
+  const removePhoto = (index: number) => {
+    const newPhotos = photos.filter((_, i) => i !== index);
+    const newPreviews = previewUrls.filter((_, i) => i !== index);
+    setPhotos(newPhotos);
+    setPreviewUrls(newPreviews);
+  };
+
+  const onSubmit = async (data: ProductForm) => {
+    if (photos.length === 0) {
+      toast.error('Please upload at least one photo');
+      return;
+    }
+
+    setUploading(true);
+    try {
+      // Upload images to Cloudinary
+      const uploadedPhotos = await uploadMultipleImages(photos);
+
+      // Create product
+      await api.post('/products', {
+        ...data,
+        photos: uploadedPhotos,
+        subcategory: data.subcategory || null,
+      });
+
+      toast.success('Product created successfully');
+      router.push('/products');
+    } catch (error: any) {
+      // Handle Cloudinary errors (they don't have response.data)
+      const errorMessage = error.message || error.response?.data?.message || 'Failed to create product';
+      console.error('Product creation error:', error);
+      toast.error(errorMessage);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <ProtectedRoute>
+      <Layout>
+        <Box mb={3}>
+          <Button startIcon={<ArrowBack />} onClick={() => router.back()}>
+            Back
+          </Button>
+          <Typography variant="h4" mt={2}>Add Product</Typography>
+        </Box>
+
+        <Paper sx={{ p: 3 }}>
+          <form onSubmit={handleSubmit(onSubmit)}>
+            <Grid container spacing={3}>
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  label="Title"
+                  {...register('title', { required: 'Title is required' })}
+                  error={!!errors.title}
+                  helperText={errors.title?.message}
+                />
+              </Grid>
+
+              <Grid item xs={12} md={6}>
+                <TextField
+                  fullWidth
+                  select
+                  label="Category"
+                  defaultValue=""
+                  {...register('category', { required: 'Category is required' })}
+                  error={!!errors.category}
+                  helperText={errors.category?.message}
+                >
+                  {categories.map((cat) => (
+                    <MenuItem key={cat._id} value={cat._id}>
+                      {cat.name}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+
+              <Grid item xs={12} md={6}>
+                <TextField
+                  fullWidth
+                  select
+                  label="Subcategory (Optional)"
+                  defaultValue=""
+                  {...register('subcategory')}
+                >
+                  <MenuItem value="">None</MenuItem>
+                  {subcategories.map((subcat) => (
+                    <MenuItem key={subcat._id} value={subcat._id}>
+                      {subcat.name}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+
+              <Grid item xs={12} md={6}>
+                <FormControl fullWidth>
+                  <InputLabel>Colors</InputLabel>
+                  <Controller
+                    name="colors"
+                    control={control}
+                    rules={{ required: 'At least one color is required' }}
+                    render={({ field }) => (
+                      <Select
+                        {...field}
+                        multiple
+                        input={<OutlinedInput label="Colors" />}
+                        renderValue={(selected) => (
+                          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                            {(selected as string[]).map((value) => (
+                              <Chip key={value} label={value} />
+                            ))}
+                          </Box>
+                        )}
+                      >
+                        {COLORS.map((color) => (
+                          <MenuItem key={color} value={color}>
+                            {color}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    )}
+                  />
+                </FormControl>
+              </Grid>
+
+              <Grid item xs={12} md={6}>
+                <TextField
+                  fullWidth
+                  select
+                  label="Carat"
+                  defaultValue=""
+                  {...register('carat', { required: 'Carat is required' })}
+                  error={!!errors.carat}
+                  helperText={errors.carat?.message}
+                >
+                  {CARATS.map((carat) => (
+                    <MenuItem key={carat} value={carat}>
+                      {carat}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+
+              <Grid item xs={12}>
+                <FormControl fullWidth>
+                  <InputLabel>Stones</InputLabel>
+                  <Controller
+                    name="stones"
+                    control={control}
+                    render={({ field }) => (
+                      <Select
+                        {...field}
+                        multiple
+                        input={<OutlinedInput label="Stones" />}
+                        renderValue={(selected) => (
+                          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                            {(selected as string[]).map((value) => {
+                              const stone = stones.find((s) => s._id === value);
+                              return <Chip key={value} label={stone?.name} />;
+                            })}
+                          </Box>
+                        )}
+                      >
+                        {stones.map((stone) => (
+                          <MenuItem key={stone._id} value={stone._id}>
+                            {stone.name}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    )}
+                  />
+                </FormControl>
+              </Grid>
+
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  label="Price"
+                  type="number"
+                  {...register('price', {
+                    required: 'Price is required',
+                    min: { value: 0, message: 'Price must be positive' }
+                  })}
+                  error={!!errors.price}
+                  helperText={errors.price?.message}
+                />
+              </Grid>
+
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  label="Description"
+                  multiline
+                  rows={4}
+                  {...register('description')}
+                />
+              </Grid>
+
+              <Grid item xs={12}>
+                <Typography variant="h6" gutterBottom>Product Photos</Typography>
+                <Button
+                  variant="outlined"
+                  component="label"
+                  startIcon={<CloudUpload />}
+                >
+                  Upload Photos
+                  <input
+                    type="file"
+                    hidden
+                    multiple
+                    accept="image/*"
+                    onChange={handlePhotoChange}
+                  />
+                </Button>
+
+                <Grid container spacing={2} mt={2}>
+                  {previewUrls.map((url, index) => (
+                    <Grid item xs={6} sm={4} md={3} key={index}>
+                      <Box position="relative">
+                        <img
+                          src={url}
+                          alt={`Preview ${index}`}
+                          style={{ width: '100%', height: 200, objectFit: 'cover', borderRadius: 8 }}
+                        />
+                        <IconButton
+                          sx={{ position: 'absolute', top: 5, right: 5, bgcolor: 'white' }}
+                          size="small"
+                          onClick={() => removePhoto(index)}
+                        >
+                          <Delete />
+                        </IconButton>
+                      </Box>
+                    </Grid>
+                  ))}
+                </Grid>
+              </Grid>
+
+              <Grid item xs={12}>
+                <FormControlLabel
+                  control={
+                    <Controller
+                      name="isFeatured"
+                      control={control}
+                      render={({ field }) => <Checkbox {...field} checked={field.value} />}
+                    />
+                  }
+                  label="Featured Product"
+                />
+              </Grid>
+
+              <Grid item xs={12}>
+                <Box display="flex" gap={2}>
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    size="large"
+                    disabled={uploading}
+                  >
+                    {uploading ? 'Creating...' : 'Create Product'}
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    size="large"
+                    onClick={() => router.back()}
+                  >
+                    Cancel
+                  </Button>
+                </Box>
+              </Grid>
+            </Grid>
+          </form>
+        </Paper>
+      </Layout>
+    </ProtectedRoute>
+  );
+}
+

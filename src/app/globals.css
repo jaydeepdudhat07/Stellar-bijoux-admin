@@ -1,0 +1,43 @@
+@import url('https://fonts.googleapis.com/css2?family=Playball&display=swap');
+
+:root {
+  --foreground-rgb: 0, 0, 0;
+  --background-rgb: 255, 255, 255;
+  --gold: #D4AF37;
+  --gold-light: #F4E5C2;
+  --gold-dark: #B8941F;
+  --wheat: #f5deb3;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  color: rgb(var(--foreground-rgb));
+  background: rgb(var(--background-rgb));
+  font-family: var(--font-lato), sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Custom styles */
+.heading-font {
+  font-family: var(--font-cormorant), serif;
+}
+
+.body-font {
+  font-family: var(--font-lato), sans-serif;
+}
+
+.script-font {
+  font-family: 'Playball', cursive;
+}
+
+/* Smooth Transitions */
+* {
+  transition: color 0.2s ease-in-out, background-color 0.2s ease-in-out;
+}

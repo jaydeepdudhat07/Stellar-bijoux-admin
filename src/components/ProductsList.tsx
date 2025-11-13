@@ -15,6 +15,7 @@ import {
   IconButton,
   Box,
   Chip,
+  Avatar,
 } from '@mui/material';
 import { Edit, Delete, Add } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
@@ -32,6 +33,7 @@ interface Product {
   carat: string;
   isActive: boolean;
   isFeatured: boolean;
+  photos?: Array<{ url: string; publicId?: string }>;
 }
 
 export default function ProductsList() {
@@ -104,6 +106,7 @@ export default function ProductsList() {
         <Table>
           <TableHead>
             <TableRow>
+              <TableCell>Image</TableCell>
               <TableCell>Title</TableCell>
               <TableCell>Category</TableCell>
               <TableCell>Subcategory</TableCell>
@@ -117,41 +120,61 @@ export default function ProductsList() {
           <TableBody>
             {products
               .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
-              .map((product) => (
-                <TableRow key={product._id}>
-                  <TableCell>{product.title}</TableCell>
-                  <TableCell>{product.category.name}</TableCell>
-                  <TableCell>{product.subcategory?.name || '-'}</TableCell>
-                  <TableCell>${product.price}</TableCell>
-                  <TableCell>{product.carat}</TableCell>
-                  <TableCell>
-                    {product.colors.map((color) => (
-                      <Chip key={color} label={color} size="small" sx={{ mr: 0.5 }} />
-                    ))}
-                  </TableCell>
-                  <TableCell>
-                    {product.isFeatured && (
-                      <Chip label="Featured" color="primary" size="small" sx={{ mr: 0.5 }} />
-                    )}
-                    <Chip
-                      label={product.isActive ? 'Active' : 'Inactive'}
-                      color={product.isActive ? 'success' : 'default'}
-                      size="small"
-                    />
-                  </TableCell>
-                  <TableCell align="right">
-                    <IconButton
-                      onClick={() => router.push(`/products/edit/${product._id}`)}
-                      color="primary"
-                    >
-                      <Edit />
-                    </IconButton>
-                    <IconButton onClick={() => handleDeleteClick(product._id, product.title)} color="error">
-                      <Delete />
-                    </IconButton>
-                  </TableCell>
-                </TableRow>
-              ))}
+              .map((product) => {
+                const firstImage = product.photos && product.photos.length > 0 
+                  ? product.photos[0].url 
+                  : null;
+                
+                return (
+                  <TableRow key={product._id}>
+                    <TableCell>
+                      {firstImage ? (
+                        <Avatar
+                          src={firstImage}
+                          alt={product.title}
+                          variant="rounded"
+                          sx={{ width: 56, height: 56 }}
+                        />
+                      ) : (
+                        <Avatar variant="rounded" sx={{ width: 56, height: 56, bgcolor: 'grey.300' }}>
+                          No Image
+                        </Avatar>
+                      )}
+                    </TableCell>
+                    <TableCell>{product.title}</TableCell>
+                    <TableCell>{product.category.name}</TableCell>
+                    <TableCell>{product.subcategory?.name || '-'}</TableCell>
+                    <TableCell>₹{product.price}</TableCell>
+                    <TableCell>{product.carat}</TableCell>
+                    <TableCell>
+                      {product.colors.map((color) => (
+                        <Chip key={color} label={color} size="small" sx={{ mr: 0.5 }} />
+                      ))}
+                    </TableCell>
+                    <TableCell>
+                      {product.isFeatured && (
+                        <Chip label="Featured" color="primary" size="small" sx={{ mr: 0.5 }} />
+                      )}
+                      <Chip
+                        label={product.isActive ? 'Active' : 'Inactive'}
+                        color={product.isActive ? 'success' : 'default'}
+                        size="small"
+                      />
+                    </TableCell>
+                    <TableCell align="right">
+                      <IconButton
+                        onClick={() => router.push(`/products/edit/${product._id}`)}
+                        color="primary"
+                      >
+                        <Edit />
+                      </IconButton>
+                      <IconButton onClick={() => handleDeleteClick(product._id, product.title)} color="error">
+                        <Delete />
+                      </IconButton>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
           </TableBody>
         </Table>
         <TablePagination

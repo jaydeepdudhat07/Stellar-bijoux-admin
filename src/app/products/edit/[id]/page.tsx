@@ -19,7 +19,7 @@ import {
   IconButton,
   CircularProgress,
 } from '@mui/material';
-import { ArrowBack, CloudUpload, Delete } from '@mui/icons-material';
+import { ArrowBack, CloudUpload, Delete, Add } from '@mui/icons-material';
 import Layout from '@/components/Layout';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { useRouter, useParams } from 'next/navigation';
@@ -59,6 +59,7 @@ export default function EditProductPage() {
   const [existingPhotos, setExistingPhotos] = useState<ProductPhoto[]>([]);
   const [uploading, setUploading] = useState(false);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+  const [qa, setQa] = useState<Array<{ question: string; answer: string }>>([]);
 
   const { control, register, handleSubmit, watch, setValue, formState: { errors } } = useForm<ProductForm>({
     defaultValues: {
@@ -107,6 +108,11 @@ export default function EditProductPage() {
       // Set existing photos
       if (product.photos && product.photos.length > 0) {
         setExistingPhotos(product.photos);
+      }
+      
+      // Set existing Q&A
+      if (product.qa && product.qa.length > 0) {
+        setQa(product.qa);
       }
       
       // Fetch subcategories for the selected category first, then set subcategory
@@ -175,6 +181,20 @@ export default function EditProductPage() {
     setExistingPhotos(newPhotos);
   };
 
+  const addQA = () => {
+    setQa([...qa, { question: '', answer: '' }]);
+  };
+
+  const removeQA = (index: number) => {
+    setQa(qa.filter((_, i) => i !== index));
+  };
+
+  const updateQA = (index: number, field: 'question' | 'answer', value: string) => {
+    const updatedQA = [...qa];
+    updatedQA[index] = { ...updatedQA[index], [field]: value };
+    setQa(updatedQA);
+  };
+
   const onSubmit = async (data: ProductForm) => {
     if (existingPhotos.length === 0 && photos.length === 0) {
       toast.error('Please keep at least one photo or upload a new one');
@@ -191,11 +211,15 @@ export default function EditProductPage() {
         allPhotos = [...allPhotos, ...uploadedPhotos];
       }
 
+      // Filter out empty Q&A entries
+      const validQA = qa.filter(item => item.question.trim() && item.answer.trim());
+
       // Update product
       await api.put(`/products/${productId}`, {
         ...data,
         photos: allPhotos,
         subcategory: data.subcategory || null,
+        qa: validQA,
       });
 
       toast.success('Product updated successfully');
@@ -408,6 +432,57 @@ export default function EditProductPage() {
                   rows={4}
                   {...register('description')}
                 />
+              </Grid>
+
+              <Grid item xs={12}>
+                <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+                  <Typography variant="h6">Q & A</Typography>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<Add />}
+                    onClick={addQA}
+                  >
+                    Add Q&A
+                  </Button>
+                </Box>
+                {qa.map((item, index) => (
+                  <Box key={index} mb={2} p={2} border="1px solid" borderColor="divider" borderRadius={1}>
+                    <Box display="flex" justifyContent="space-between" alignItems="center" mb={1}>
+                      <Typography variant="subtitle2">Q&A #{index + 1}</Typography>
+                      <IconButton
+                        size="small"
+                        onClick={() => removeQA(index)}
+                        color="error"
+                      >
+                        <Delete fontSize="small" />
+                      </IconButton>
+                    </Box>
+                    <TextField
+                      fullWidth
+                      label="Question"
+                      value={item.question}
+                      onChange={(e) => updateQA(index, 'question', e.target.value)}
+                      margin="normal"
+                      size="small"
+                    />
+                    <TextField
+                      fullWidth
+                      label="Answer"
+                      value={item.answer}
+                      onChange={(e) => updateQA(index, 'answer', e.target.value)}
+                      multiline
+                      rows={2}
+                      margin="normal"
+                      size="small"
+                    />
+                  </Box>
+                ))}
+                {qa.length === 0 && (
+                  <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+                    No Q&A added. Click "Add Q&A" to add questions and answers.
+                  </Typography>
+                )}
               </Grid>
 
               <Grid item xs={12}>

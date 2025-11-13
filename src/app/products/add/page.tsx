@@ -18,7 +18,7 @@ import {
   Grid,
   IconButton,
 } from '@mui/material';
-import { ArrowBack, CloudUpload, Delete } from '@mui/icons-material';
+import { ArrowBack, CloudUpload, Delete, Add } from '@mui/icons-material';
 import Layout from '@/components/Layout';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { useRouter } from 'next/navigation';
@@ -48,6 +48,7 @@ export default function AddProductPage() {
   const [photos, setPhotos] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+  const [qa, setQa] = useState<Array<{ question: string; answer: string }>>([]);
 
   const { control, register, handleSubmit, watch, formState: { errors } } = useForm<ProductForm>({
     defaultValues: {
@@ -115,6 +116,20 @@ export default function AddProductPage() {
     setPreviewUrls(newPreviews);
   };
 
+  const addQA = () => {
+    setQa([...qa, { question: '', answer: '' }]);
+  };
+
+  const removeQA = (index: number) => {
+    setQa(qa.filter((_, i) => i !== index));
+  };
+
+  const updateQA = (index: number, field: 'question' | 'answer', value: string) => {
+    const updatedQA = [...qa];
+    updatedQA[index] = { ...updatedQA[index], [field]: value };
+    setQa(updatedQA);
+  };
+
   const onSubmit = async (data: ProductForm) => {
     if (photos.length === 0) {
       toast.error('Please upload at least one photo');
@@ -126,11 +141,15 @@ export default function AddProductPage() {
       // Upload images to Cloudinary
       const uploadedPhotos = await uploadMultipleImages(photos);
 
+      // Filter out empty Q&A entries
+      const validQA = qa.filter(item => item.question.trim() && item.answer.trim());
+
       // Create product
       await api.post('/products', {
         ...data,
         photos: uploadedPhotos,
         subcategory: data.subcategory || null,
+        qa: validQA,
       });
 
       toast.success('Product created successfully');
@@ -305,6 +324,57 @@ export default function AddProductPage() {
                   rows={4}
                   {...register('description')}
                 />
+              </Grid>
+
+              <Grid item xs={12}>
+                <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+                  <Typography variant="h6">Q & A</Typography>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<Add />}
+                    onClick={addQA}
+                  >
+                    Add Q&A
+                  </Button>
+                </Box>
+                {qa.map((item, index) => (
+                  <Box key={index} mb={2} p={2} border="1px solid" borderColor="divider" borderRadius={1}>
+                    <Box display="flex" justifyContent="space-between" alignItems="center" mb={1}>
+                      <Typography variant="subtitle2">Q&A #{index + 1}</Typography>
+                      <IconButton
+                        size="small"
+                        onClick={() => removeQA(index)}
+                        color="error"
+                      >
+                        <Delete fontSize="small" />
+                      </IconButton>
+                    </Box>
+                    <TextField
+                      fullWidth
+                      label="Question"
+                      value={item.question}
+                      onChange={(e) => updateQA(index, 'question', e.target.value)}
+                      margin="normal"
+                      size="small"
+                    />
+                    <TextField
+                      fullWidth
+                      label="Answer"
+                      value={item.answer}
+                      onChange={(e) => updateQA(index, 'answer', e.target.value)}
+                      multiline
+                      rows={2}
+                      margin="normal"
+                      size="small"
+                    />
+                  </Box>
+                ))}
+                {qa.length === 0 && (
+                  <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+                    No Q&A added. Click "Add Q&A" to add questions and answers.
+                  </Typography>
+                )}
               </Grid>
 
               <Grid item xs={12}>
